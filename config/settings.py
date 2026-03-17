@@ -45,6 +45,13 @@ WEB_PORTS = {80, 443, 8080, 8443, 8000, 5173}
 SUSPICIOUS_PACKET_SIZE = 15000    # bytes — packets larger than this are flagged
 
 # ---------------------------------------------------------------------------
+# Detection — DDoS
+# ---------------------------------------------------------------------------
+DDOS_PACKET_THRESHOLD = 100       # packets to one destination within window
+DDOS_UNIQUE_IP_THRESHOLD = 10     # unique source IPs targeting destination
+DDOS_WINDOW_SECONDS = 5           # observation + cooldown window in seconds
+
+# ---------------------------------------------------------------------------
 # Whitelist — traffic that must NEVER generate alerts
 # ---------------------------------------------------------------------------
 

@@ -29,7 +29,7 @@ export default function AlertCounter() {
     if (!stats) {
         return (
             <div className="stat-cards">
-                {[1, 2, 3, 4].map((i) => (
+                {[1, 2, 3, 4, 5].map((i) => (
                     <div className="stat-card" key={i}>
                         <span className="label">Loading…</span>
                         <span className="value">—</span>
@@ -58,6 +58,10 @@ export default function AlertCounter() {
             <div className="stat-card info">
                 <span className="label">Suspicious Traffic</span>
                 <span className="value">{attack_counts["Suspicious Traffic"] || 0}</span>
+            </div>
+            <div className="stat-card danger">
+                <span className="label">DDoS</span>
+                <span className="value">{attack_counts["DDoS"] || 0}</span>
             </div>
         </div>
     );

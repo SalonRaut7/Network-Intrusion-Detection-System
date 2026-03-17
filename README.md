@@ -57,7 +57,8 @@ nids_project/
 │   └── sniffer.py
 ├── tests/                  # Attack simulation scripts
 │   ├── simulate_port_scan.py
-│   └── simulate_brute_force.py
+│   ├── simulate_brute_force.py
+│   └── simulate_ddos.py
 ├── requirements.txt
 └── README.md
 ```
@@ -164,6 +165,15 @@ sudo venv/bin/python tests/simulate_brute_force.py 127.0.0.1
 
 Sends 15 rapid connections to SSH port 22 — triggers the **Brute Force** rule.
 
+### DDoS Simulation
+
+```bash
+sudo venv/bin/python tests/simulate_ddos.py 127.0.0.1
+```
+
+Sends a high-volume burst (200 packets from many randomized source IPs)
+to one destination — triggers the **DDoS** rule.
+
 ---
 
 ## Detection Rules
@@ -173,6 +183,7 @@ Sends 15 rapid connections to SSH port 22 — triggers the **Brute Force** rule.
 | Port Scan          | >10 distinct ports from one IP within 5 sec    | HIGH     |
 | Brute Force        | >5 login attempts from one IP within 60 sec    | HIGH     |
 | Suspicious Traffic | Packet >15 KB (non-web) or uncommon protocol   | MEDIUM   |
+| DDoS               | >100 packets and >10 unique IPs to one host in 5 sec | CRITICAL |
 
 Thresholds are configurable in `config/settings.py`.
 
@@ -187,6 +198,7 @@ Thresholds are configurable in `config/settings.py`.
 ## Dashboard Features
 
 - **Stat Cards** — Total alerts, port scans, brute force, suspicious traffic counts
+- **DDoS Detection** — Critical alerts when many unique sources flood one target
 - **Charts** — Attack type doughnut, severity bar chart, alerts-over-time line graph
 - **Alerts Table** — Real-time feed of detected events with severity badges
 - **Suspicious IPs** — Top 10 source IPs ranked by alert count
@@ -237,6 +249,7 @@ cd nids_project
 source venv/bin/activate
 sudo venv/bin/python tests/simulate_port_scan.py 127.0.0.1
 sudo venv/bin/python tests/simulate_brute_force.py 127.0.0.1
+sudo venv/bin/python tests/simulate_ddos.py 127.0.0.1
 ```
 
 ### 5. Open the dashboard

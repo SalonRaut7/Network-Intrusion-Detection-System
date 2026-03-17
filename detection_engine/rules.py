@@ -30,6 +30,9 @@ from config.settings import (
     BRUTE_FORCE_PORTS,
     BRUTE_FORCE_THRESHOLD,
     BRUTE_FORCE_WINDOW_SECONDS,
+    DDOS_PACKET_THRESHOLD,
+    DDOS_UNIQUE_IP_THRESHOLD,
+    DDOS_WINDOW_SECONDS,
     DEBUG,
     PORT_SCAN_THRESHOLD,
     PORT_SCAN_WINDOW_SECONDS,
@@ -316,6 +319,73 @@ class SuspiciousTrafficRule(BaseRule):
 
 
 # ---------------------------------------------------------------------------
+# DDoS Detection
+# ---------------------------------------------------------------------------
+class DDoSRule(BaseRule):
+    """Detect high-volume distributed traffic targeting one destination IP.
+
+    Trigger: for a single destination IP, more than
+    ``DDOS_PACKET_THRESHOLD`` packets arrive within ``DDOS_WINDOW_SECONDS``
+    and they originate from more than ``DDOS_UNIQUE_IP_THRESHOLD`` unique
+    source IP addresses.
+    """
+
+    _COOLDOWN_SECONDS: float = float(DDOS_WINDOW_SECONDS)
+
+    def __init__(self) -> None:
+        # { destination_ip: [(source_ip, timestamp), ...] }
+        self._tracker: Dict[str, List[tuple[str, float]]] = defaultdict(list)
+        # { destination_ip: timestamp_of_last_alert }
+        self._last_alert: Dict[str, float] = {}
+
+    def _prune(self, destination_ip: str, now: float) -> None:
+        """Keep only events inside the DDoS observation window."""
+        cutoff = now - DDOS_WINDOW_SECONDS
+        self._tracker[destination_ip] = [
+            (src_ip, ts)
+            for src_ip, ts in self._tracker[destination_ip]
+            if ts >= cutoff
+        ]
+
+    def check(self, pkt: PacketInfo) -> Optional[Dict[str, Any]]:
+        now = pkt.timestamp
+        destination_ip = pkt.destination_ip
+
+        self._tracker[destination_ip].append((pkt.source_ip, now))
+        self._prune(destination_ip, now)
+
+        total_packets = len(self._tracker[destination_ip])
+        unique_sources = len({src for src, _ in self._tracker[destination_ip]})
+
+        if (
+            total_packets > DDOS_PACKET_THRESHOLD
+            and unique_sources > DDOS_UNIQUE_IP_THRESHOLD
+        ):
+            last_alert_time = self._last_alert.get(destination_ip, 0.0)
+            if now - last_alert_time < self._COOLDOWN_SECONDS:
+                return None
+
+            alert = {
+                "attack_type": "DDoS",
+                "source_ip": "MULTIPLE",
+                "destination_ip": destination_ip,
+                "severity": "CRITICAL",
+                "description": (
+                    f"DDoS detected: {total_packets} packets from "
+                    f"{unique_sources} unique IPs targeting "
+                    f"{destination_ip} within {DDOS_WINDOW_SECONDS}s."
+                ),
+            }
+
+            # Record alert time and reset destination state to avoid storms.
+            self._last_alert[destination_ip] = now
+            self._tracker[destination_ip] = []
+            return alert
+
+        return None
+
+
+# ---------------------------------------------------------------------------
 # Detection Engine (orchestrator)
 # ---------------------------------------------------------------------------
 class DetectionEngine:
@@ -332,6 +402,7 @@ class DetectionEngine:
             PortScanRule(),
             BruteForceRule(),
             SuspiciousTrafficRule(),
+            DDoSRule(),
         ]
 
     def analyze(self, pkt: PacketInfo) -> List[Dict[str, Any]]:
